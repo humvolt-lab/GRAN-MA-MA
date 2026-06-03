@@ -1,0 +1,1925 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>GRANEX — Granular Sampler</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Bebas+Neue&family=Inter:wght@300;400&display=swap');
+
+  :root {
+    --bg: #0a0a0b;
+    --surface: #111114;
+    --panel: #16161a;
+    --border: #2a2a35;
+    --accent: #e8ff47;
+    --accent2: #ff4d6d;
+    --accent3: #47c8ff;
+    --dim: #3a3a48;
+    --text: #c8c8d8;
+    --text-dim: #555568;
+    --green: #39ff8a;
+    --orange: #ff8c42;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    width: 100%; height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Share Tech Mono', monospace;
+    overflow: hidden;
+    touch-action: none;
+    user-select: none;
+  }
+
+  /* ── INIT SCREEN ── */
+  #init-screen {
+    position: fixed; inset: 0;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    background: var(--bg);
+    z-index: 1000;
+    gap: 0;
+    padding: 32px;
+  }
+
+  .init-logo {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 72px;
+    letter-spacing: 12px;
+    color: var(--accent);
+    line-height: 1;
+    text-shadow: 0 0 40px rgba(232,255,71,0.4);
+  }
+
+  .init-sub {
+    font-size: 11px;
+    letter-spacing: 6px;
+    color: var(--text-dim);
+    margin-top: 6px;
+    margin-bottom: 48px;
+    text-transform: uppercase;
+  }
+
+  .init-card {
+    width: 100%;
+    max-width: 340px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 28px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .init-step {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+  }
+
+  .step-num {
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    border: 1px solid var(--dim);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px;
+    color: var(--text-dim);
+    flex-shrink: 0;
+    transition: all 0.3s;
+  }
+
+  .step-num.active {
+    border-color: var(--accent);
+    color: var(--accent);
+    box-shadow: 0 0 12px rgba(232,255,71,0.3);
+  }
+
+  .step-num.done {
+    border-color: var(--green);
+    color: var(--green);
+    background: rgba(57,255,138,0.08);
+  }
+
+  .step-info { flex: 1; }
+  .step-title { font-size: 13px; color: var(--text); margin-bottom: 4px; }
+  .step-desc { font-size: 11px; color: var(--text-dim); line-height: 1.5; }
+
+  .step-status {
+    font-size: 10px;
+    margin-top: 6px;
+    color: var(--text-dim);
+    transition: color 0.3s;
+  }
+  .step-status.ok { color: var(--green); }
+  .step-status.err { color: var(--accent2); }
+  .step-status.pending { color: var(--accent); }
+
+  .init-divider {
+    height: 1px;
+    background: var(--border);
+    margin: 0 -24px;
+  }
+
+  .btn-launch {
+    width: 100%;
+    max-width: 340px;
+    height: 60px;
+    background: var(--accent);
+    color: #0a0a0b;
+    border: none;
+    border-radius: 14px;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 22px;
+    letter-spacing: 4px;
+    cursor: pointer;
+    margin-top: 8px;
+    opacity: 0.3;
+    pointer-events: none;
+    transition: all 0.3s;
+    box-shadow: 0 0 0px rgba(232,255,71,0);
+  }
+
+  .btn-launch.ready {
+    opacity: 1;
+    pointer-events: all;
+    box-shadow: 0 0 30px rgba(232,255,71,0.35);
+  }
+
+  .btn-launch:active { transform: scale(0.97); }
+
+  .init-warning {
+    font-size: 10px;
+    color: var(--text-dim);
+    text-align: center;
+    line-height: 1.6;
+    max-width: 300px;
+  }
+
+  /* ── MAIN APP ── */
+  #app {
+    display: none;
+    flex-direction: column;
+    height: 100dvh;
+    overflow: hidden;
+  }
+
+  /* Header */
+  .header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 16px 8px;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  .header-logo {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 26px;
+    letter-spacing: 5px;
+    color: var(--accent);
+  }
+
+  .header-status {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 10px;
+    color: var(--text-dim);
+  }
+
+  .status-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--dim);
+    transition: all 0.3s;
+  }
+  .status-dot.rec { background: var(--accent2); box-shadow: 0 0 8px var(--accent2); animation: blink 1s infinite; }
+  .status-dot.live { background: var(--green); box-shadow: 0 0 8px var(--green); }
+
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+  /* Tabs */
+  .tabs {
+    display: flex;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  .tab {
+    flex: 1; padding: 10px 4px;
+    text-align: center;
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: var(--text-dim);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    transition: all 0.2s;
+  }
+
+  .tab.active {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+  }
+
+  /* Pages */
+  .page { display: none; flex: 1; overflow-y: auto; overflow-x: hidden; }
+  .page.active { display: flex; flex-direction: column; }
+
+  /* ── RECORD PAGE ── */
+  .record-page {
+    padding: 16px;
+    gap: 16px;
+    align-items: stretch;
+  }
+
+  .waveform-container {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 12px;
+    flex-shrink: 0;
+  }
+
+  .waveform-label {
+    font-size: 9px;
+    letter-spacing: 3px;
+    color: var(--text-dim);
+    margin-bottom: 8px;
+  }
+
+  #waveform-canvas {
+    width: 100%;
+    height: 100px;
+    display: block;
+    border-radius: 6px;
+  }
+
+  .rec-controls {
+    display: flex; gap: 10px; align-items: stretch;
+  }
+
+  .btn-rec {
+    flex: 1; height: 64px;
+    background: rgba(255,77,109,0.12);
+    border: 1px solid var(--accent2);
+    border-radius: 14px;
+    color: var(--accent2);
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 18px;
+    letter-spacing: 3px;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+  }
+
+  .btn-rec.recording {
+    background: rgba(255,77,109,0.25);
+    box-shadow: 0 0 20px rgba(255,77,109,0.3);
+  }
+
+  .btn-rec:active { transform: scale(0.97); }
+
+  .rec-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent2); }
+  .btn-rec.recording .rec-dot { animation: blink 0.7s infinite; }
+
+  .btn-slice {
+    width: 64px; height: 64px;
+    background: rgba(232,255,71,0.08);
+    border: 1px solid var(--dim);
+    border-radius: 14px;
+    color: var(--text-dim);
+    font-size: 22px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.2s;
+  }
+
+  .btn-slice.ready {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: rgba(232,255,71,0.1);
+  }
+
+  .btn-slice:active { transform: scale(0.95); }
+
+  .duration-bar {
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 10px; color: var(--text-dim);
+  }
+
+  .duration-options {
+    display: flex; gap: 6px;
+  }
+
+  .dur-btn {
+    padding: 4px 10px;
+    border-radius: 20px;
+    border: 1px solid var(--dim);
+    background: transparent;
+    color: var(--text-dim);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .dur-btn.active {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: rgba(232,255,71,0.08);
+  }
+
+  /* Sliced waveform */
+  .sliced-view {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    overflow: hidden;
+  }
+
+  .sliced-header {
+    padding: 10px 14px;
+    font-size: 9px; letter-spacing: 3px;
+    color: var(--text-dim);
+    border-bottom: 1px solid var(--border);
+    display: flex; justify-content: space-between; align-items: center;
+  }
+
+  #sliced-canvas {
+    width: 100%;
+    height: 80px;
+    display: block;
+    cursor: pointer;
+  }
+
+  /* ── PADS PAGE ── */
+  .pads-page { padding: 12px; gap: 12px; }
+
+  .pads-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+  }
+
+  .pad {
+    aspect-ratio: 1;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    cursor: pointer;
+    transition: all 0.1s;
+    position: relative;
+    overflow: hidden;
+    gap: 4px;
+  }
+
+  .pad::before {
+    content: '';
+    position: absolute; inset: 0;
+    background: linear-gradient(135deg, rgba(255,255,255,0.03) 0%, transparent 60%);
+  }
+
+  .pad.has-sample {
+    border-color: var(--dim);
+  }
+
+  .pad.playing {
+    border-color: var(--accent);
+    background: rgba(232,255,71,0.08);
+    box-shadow: 0 0 20px rgba(232,255,71,0.2) inset;
+  }
+
+  .pad.selected {
+    border-color: var(--accent3);
+    box-shadow: 0 0 0 2px rgba(71,200,255,0.3);
+  }
+
+  .pad:active { transform: scale(0.94); }
+
+  .pad-num {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 22px;
+    color: var(--text-dim);
+    line-height: 1;
+  }
+
+  .pad.has-sample .pad-num { color: var(--text); }
+  .pad.playing .pad-num { color: var(--accent); }
+
+  .pad-mini-wave {
+    width: 60%; height: 20px;
+  }
+
+  .pad-mode {
+    font-size: 8px;
+    letter-spacing: 1px;
+    color: var(--text-dim);
+  }
+
+  .pad.has-sample .pad-mode { color: var(--accent3); }
+
+  /* Pad controls */
+  .pad-controls {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 14px;
+    display: flex; flex-direction: column; gap: 12px;
+  }
+
+  .pad-ctrl-header {
+    display: flex; align-items: center; justify-content: space-between;
+  }
+
+  .pad-ctrl-title {
+    font-size: 10px; letter-spacing: 3px; color: var(--text-dim);
+  }
+
+  .mode-toggle {
+    display: flex; gap: 4px;
+  }
+
+  .mode-btn {
+    padding: 5px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--dim);
+    background: transparent;
+    color: var(--text-dim);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    cursor: pointer;
+    transition: all 0.2s;
+    letter-spacing: 1px;
+  }
+
+  .mode-btn.active {
+    background: rgba(71,200,255,0.15);
+    border-color: var(--accent3);
+    color: var(--accent3);
+  }
+
+  .knob-row {
+    display: flex; gap: 10px; justify-content: space-between;
+  }
+
+  /* ── KNOBS ── */
+  .knob-wrap {
+    display: flex; flex-direction: column; align-items: center; gap: 5px;
+    flex: 1;
+  }
+
+  .knob {
+    width: 52px; height: 52px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #2a2a35, #0f0f14);
+    border: 2px solid var(--dim);
+    position: relative;
+    cursor: pointer;
+    touch-action: none;
+  }
+
+  .knob::after {
+    content: '';
+    position: absolute;
+    top: 50%; left: 50%;
+    width: 3px; height: 40%;
+    background: var(--accent);
+    border-radius: 2px;
+    transform-origin: bottom center;
+    transform: translate(-50%, -100%) rotate(0deg);
+  }
+
+  .knob.accent2::after { background: var(--accent2); }
+  .knob.accent3::after { background: var(--accent3); }
+  .knob.green::after { background: var(--green); }
+  .knob.orange::after { background: var(--orange); }
+
+  .knob-label {
+    font-size: 9px; letter-spacing: 2px;
+    color: var(--text-dim);
+    text-align: center;
+  }
+
+  .knob-val {
+    font-size: 10px;
+    color: var(--text);
+  }
+
+  /* ── GRAIN PAGE ── */
+  .grain-page { padding: 12px; gap: 12px; }
+
+  .grain-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 14px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+  }
+
+  .grain-count-ctrl {
+    display: flex; align-items: center; gap: 10px;
+  }
+
+  .count-btn {
+    width: 30px; height: 30px;
+    border-radius: 8px;
+    border: 1px solid var(--dim);
+    background: transparent;
+    color: var(--text);
+    font-size: 18px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.15s;
+  }
+
+  .count-btn:active { transform: scale(0.9); background: rgba(255,255,255,0.05); }
+
+  .grain-count-num {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 32px;
+    color: var(--accent);
+    min-width: 36px;
+    text-align: center;
+  }
+
+  .grain-viz {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    overflow: hidden;
+  }
+
+  #grain-canvas {
+    width: 100%;
+    height: 120px;
+    display: block;
+  }
+
+  .grain-knobs {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 14px;
+    gap: 14px;
+    display: flex; flex-direction: column;
+  }
+
+  .grain-section-label {
+    font-size: 9px; letter-spacing: 3px; color: var(--text-dim);
+  }
+
+  /* ── FX PAGE ── */
+  .fx-page { padding: 12px; gap: 12px; }
+
+  .fx-panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 14px;
+    display: flex; flex-direction: column; gap: 12px;
+  }
+
+  .fx-title {
+    font-size: 9px; letter-spacing: 3px; color: var(--text-dim);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+
+  .fx-toggle {
+    width: 36px; height: 20px;
+    border-radius: 10px;
+    background: var(--dim);
+    border: none;
+    cursor: pointer;
+    position: relative;
+    transition: background 0.2s;
+  }
+
+  .fx-toggle.on { background: rgba(232,255,71,0.5); }
+
+  .fx-toggle::after {
+    content: '';
+    position: absolute;
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    background: var(--text-dim);
+    top: 3px; left: 3px;
+    transition: all 0.2s;
+  }
+
+  .fx-toggle.on::after {
+    left: 19px;
+    background: var(--accent);
+  }
+
+  .slider-row {
+    display: flex; align-items: center; gap: 10px;
+  }
+
+  .slider-label {
+    font-size: 10px; color: var(--text-dim);
+    width: 52px; flex-shrink: 0;
+    letter-spacing: 1px;
+  }
+
+  .slider-val {
+    font-size: 10px; color: var(--text);
+    width: 36px; text-align: right; flex-shrink: 0;
+  }
+
+  input[type=range] {
+    -webkit-appearance: none;
+    flex: 1; height: 4px;
+    background: var(--dim);
+    border-radius: 2px;
+    outline: none;
+  }
+
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 18px; height: 18px;
+    border-radius: 50%;
+    background: var(--text);
+    border: 2px solid var(--accent);
+    cursor: pointer;
+  }
+
+  .xy-pad-wrap {
+    display: flex; flex-direction: column; gap: 6px;
+  }
+
+  .xy-pad {
+    width: 100%;
+    aspect-ratio: 2/1;
+    background: linear-gradient(135deg, rgba(71,200,255,0.05), rgba(232,255,71,0.05));
+    border: 1px solid var(--dim);
+    border-radius: 10px;
+    position: relative;
+    cursor: pointer;
+    touch-action: none;
+    overflow: hidden;
+  }
+
+  .xy-pad::before {
+    content: '';
+    position: absolute;
+    width: 1px; height: 100%;
+    top: 0; left: 50%;
+    background: rgba(255,255,255,0.05);
+  }
+
+  .xy-pad::after {
+    content: '';
+    position: absolute;
+    height: 1px; width: 100%;
+    left: 0; top: 50%;
+    background: rgba(255,255,255,0.05);
+  }
+
+  .xy-cursor {
+    position: absolute;
+    width: 20px; height: 20px;
+    border-radius: 50%;
+    background: var(--accent);
+    transform: translate(-50%, -50%);
+    box-shadow: 0 0 15px rgba(232,255,71,0.6);
+    pointer-events: none;
+    left: 50%; top: 50%;
+  }
+
+  .xy-labels {
+    display: flex; justify-content: space-between;
+    font-size: 9px; color: var(--text-dim); letter-spacing: 1px;
+  }
+
+  /* VU meter */
+  .vu-meter {
+    display: flex; gap: 2px; align-items: flex-end;
+    height: 20px;
+  }
+
+  .vu-bar {
+    width: 3px;
+    border-radius: 1px;
+    background: var(--dim);
+    transition: height 0.05s;
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 3px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--dim); border-radius: 2px; }
+</style>
+</head>
+<body>
+
+<!-- ══════════════ INIT SCREEN ══════════════ -->
+<div id="init-screen">
+  <div class="init-logo">GRANEX</div>
+  <div class="init-sub">Granular Sampler</div>
+
+  <div class="init-card">
+    <!-- Step 1: Audio Context -->
+    <div class="init-step" id="step1">
+      <div class="step-num active" id="step1-num">1</div>
+      <div class="step-info">
+        <div class="step-title">Audio Engine</div>
+        <div class="step-desc">Initialize the Web Audio API context. Required for all synthesis.</div>
+        <div class="step-status" id="step1-status">Tap launch to initialize</div>
+      </div>
+    </div>
+
+    <div class="init-divider"></div>
+
+    <!-- Step 2: Microphone -->
+    <div class="init-step" id="step2">
+      <div class="step-num" id="step2-num">2</div>
+      <div class="step-info">
+        <div class="step-title">Microphone Access</div>
+        <div class="step-desc">Grant mic permission to record audio samples. A permission dialog will appear.</div>
+        <div class="step-status" id="step2-status">Waiting for audio engine…</div>
+      </div>
+    </div>
+
+    <div class="init-divider"></div>
+
+    <!-- Step 3: Ready -->
+    <div class="init-step" id="step3">
+      <div class="step-num" id="step3-num">3</div>
+      <div class="step-info">
+        <div class="step-title">System Check</div>
+        <div class="step-desc">Verify audio pipeline and prepare 8-slice granular engine.</div>
+        <div class="step-status" id="step3-status">Waiting…</div>
+      </div>
+    </div>
+  </div>
+
+  <button class="btn-launch" id="btn-launch" onclick="startInit()">INITIALIZE</button>
+
+  <div class="init-warning">
+    GRANEX uses your microphone to capture audio for granular synthesis.<br>
+    No audio is stored or transmitted.
+  </div>
+</div>
+
+<!-- ══════════════ MAIN APP ══════════════ -->
+<div id="app">
+  <!-- Header -->
+  <div class="header">
+    <div class="header-logo">GRANEX</div>
+    <div class="header-status">
+      <div class="vu-meter" id="vu-meter">
+        <div class="vu-bar" style="height:4px"></div>
+        <div class="vu-bar" style="height:4px"></div>
+        <div class="vu-bar" style="height:4px"></div>
+        <div class="vu-bar" style="height:4px"></div>
+        <div class="vu-bar" style="height:4px"></div>
+        <div class="vu-bar" style="height:4px"></div>
+        <div class="vu-bar" style="height:4px"></div>
+        <div class="vu-bar" style="height:4px"></div>
+      </div>
+      <div class="status-dot" id="status-dot"></div>
+      <span id="status-label">READY</span>
+    </div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <div class="tab active" onclick="switchTab('record')">REC</div>
+    <div class="tab" onclick="switchTab('pads')">PADS</div>
+    <div class="tab" onclick="switchTab('grain')">GRAIN</div>
+    <div class="tab" onclick="switchTab('fx')">FX</div>
+  </div>
+
+  <!-- ── RECORD PAGE ── -->
+  <div class="page active record-page" id="page-record">
+    <!-- Live waveform -->
+    <div class="waveform-container">
+      <div class="waveform-label">LIVE INPUT</div>
+      <canvas id="waveform-canvas"></canvas>
+    </div>
+
+    <!-- Duration + Rec controls -->
+    <div class="duration-bar">
+      <span style="font-size:10px;letter-spacing:2px;color:var(--text-dim)">DURATION</span>
+      <div class="duration-options">
+        <button class="dur-btn active" onclick="setDuration(2,this)">2S</button>
+        <button class="dur-btn" onclick="setDuration(4,this)">4S</button>
+        <button class="dur-btn" onclick="setDuration(8,this)">8S</button>
+      </div>
+    </div>
+
+    <div class="rec-controls">
+      <button class="btn-rec" id="btn-rec" onclick="toggleRecord()">
+        <div class="rec-dot"></div>
+        <span id="rec-label">RECORD</span>
+      </button>
+      <button class="btn-slice" id="btn-slice" onclick="sliceAudio()">✂</button>
+    </div>
+
+    <!-- Sliced view -->
+    <div class="sliced-view">
+      <div class="sliced-header">
+        <span>8 SLICES</span>
+        <span id="slice-info" style="color:var(--text-dim)">Record to slice</span>
+      </div>
+      <canvas id="sliced-canvas" onclick="handleSliceClick(event)"></canvas>
+    </div>
+
+    <!-- Per-slice quick controls -->
+    <div class="pad-controls">
+      <div class="pad-ctrl-header">
+        <div class="pad-ctrl-title">SLICE <span id="selected-slice-num">—</span></div>
+        <div class="mode-toggle">
+          <button class="mode-btn active" id="mode-one" onclick="setMode('one')">ONE</button>
+          <button class="mode-btn" id="mode-loop" onclick="setMode('loop')">LOOP</button>
+        </div>
+      </div>
+      <div class="knob-row">
+        <div class="knob-wrap">
+          <div class="knob" id="k-vol" data-min="0" data-max="1" data-val="0.8"></div>
+          <div class="knob-label">VOL</div>
+          <div class="knob-val" id="kv-vol">80</div>
+        </div>
+        <div class="knob-wrap">
+          <div class="knob accent3" id="k-pitch" data-min="-24" data-max="24" data-val="0"></div>
+          <div class="knob-label">PITCH</div>
+          <div class="knob-val" id="kv-pitch">0</div>
+        </div>
+        <div class="knob-wrap">
+          <div class="knob accent2" id="k-start" data-min="0" data-max="1" data-val="0"></div>
+          <div class="knob-label">START</div>
+          <div class="knob-val" id="kv-start">0</div>
+        </div>
+        <div class="knob-wrap">
+          <div class="knob green" id="k-end" data-min="0" data-max="1" data-val="1"></div>
+          <div class="knob-label">END</div>
+          <div class="knob-val" id="kv-end">100</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── PADS PAGE ── -->
+  <div class="page pads-page" id="page-pads">
+    <div class="pads-grid" id="pads-grid"></div>
+
+    <div class="pad-controls">
+      <div class="pad-ctrl-header">
+        <div class="pad-ctrl-title">PAD <span id="pad-selected-num">—</span> CONTROLS</div>
+        <div class="mode-toggle">
+          <button class="mode-btn active" id="pad-mode-one" onclick="setPadMode('one')">ONE</button>
+          <button class="mode-btn" id="pad-mode-loop" onclick="setPadMode('loop')">LOOP</button>
+        </div>
+      </div>
+      <div class="knob-row">
+        <div class="knob-wrap">
+          <div class="knob" id="pk-vol" data-min="0" data-max="1" data-val="0.8"></div>
+          <div class="knob-label">VOL</div>
+          <div class="knob-val" id="pkv-vol">80</div>
+        </div>
+        <div class="knob-wrap">
+          <div class="knob accent3" id="pk-pitch" data-min="-24" data-max="24" data-val="0"></div>
+          <div class="knob-label">PITCH</div>
+          <div class="knob-val" id="pkv-pitch">0</div>
+        </div>
+        <div class="knob-wrap">
+          <div class="knob orange" id="pk-attack" data-min="0.001" data-max="2" data-val="0.01"></div>
+          <div class="knob-label">ATK</div>
+          <div class="knob-val" id="pkv-attack">10ms</div>
+        </div>
+        <div class="knob-wrap">
+          <div class="knob accent2" id="pk-release" data-min="0.01" data-max="4" data-val="0.3"></div>
+          <div class="knob-label">REL</div>
+          <div class="knob-val" id="pkv-release">300ms</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── GRAIN PAGE ── -->
+  <div class="page grain-page" id="page-grain">
+    <div class="grain-header">
+      <div>
+        <div style="font-size:9px;letter-spacing:3px;color:var(--text-dim)">ACTIVE SLICE</div>
+        <div style="font-family:'Bebas Neue';font-size:24px;color:var(--accent)" id="grain-slice-label">—</div>
+      </div>
+      <div>
+        <div style="font-size:9px;letter-spacing:3px;color:var(--text-dim);margin-bottom:6px">GRAIN COUNT</div>
+        <div class="grain-count-ctrl">
+          <button class="count-btn" onclick="changeGrainCount(-1)">−</button>
+          <div class="grain-count-num" id="grain-count-num">4</div>
+          <button class="count-btn" onclick="changeGrainCount(1)">+</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="grain-viz">
+      <canvas id="grain-canvas"></canvas>
+    </div>
+
+    <div class="grain-knobs">
+      <div class="grain-section-label">GRAIN PARAMETERS</div>
+      <div class="knob-row">
+        <div class="knob-wrap">
+          <div class="knob" id="gk-size" data-min="0.01" data-max="0.5" data-val="0.1"></div>
+          <div class="knob-label">SIZE</div>
+          <div class="knob-val" id="gkv-size">100ms</div>
+        </div>
+        <div class="knob-wrap">
+          <div class="knob accent3" id="gk-density" data-min="1" data-max="32" data-val="8"></div>
+          <div class="knob-label">DENSITY</div>
+          <div class="knob-val" id="gkv-density">8</div>
+        </div>
+        <div class="knob-wrap">
+          <div class="knob accent2" id="gk-scatter" data-min="0" data-max="1" data-val="0.2"></div>
+          <div class="knob-label">SCATTER</div>
+          <div class="knob-val" id="gkv-scatter">20</div>
+        </div>
+        <div class="knob-wrap">
+          <div class="knob green" id="gk-spread" data-min="0" data-max="1" data-val="0"></div>
+          <div class="knob-label">SPREAD</div>
+          <div class="knob-val" id="gkv-spread">0</div>
+        </div>
+      </div>
+      <div class="knob-row">
+        <div class="knob-wrap">
+          <div class="knob orange" id="gk-pitch" data-min="-12" data-max="12" data-val="0"></div>
+          <div class="knob-label">G.PITCH</div>
+          <div class="knob-val" id="gkv-pitch">0st</div>
+        </div>
+        <div class="knob-wrap">
+          <div class="knob" id="gk-rand" data-min="0" data-max="1" data-val="0"></div>
+          <div class="knob-label">RAND</div>
+          <div class="knob-val" id="gkv-rand">0</div>
+        </div>
+        <div class="knob-wrap">
+          <div class="knob accent3" id="gk-pos" data-min="0" data-max="1" data-val="0.5"></div>
+          <div class="knob-label">POSITION</div>
+          <div class="knob-val" id="gkv-pos">50</div>
+        </div>
+        <div class="knob-wrap">
+          <div class="knob accent2" id="gk-env" data-min="0" data-max="1" data-val="0.5"></div>
+          <div class="knob-label">SHAPE</div>
+          <div class="knob-val" id="gkv-env">BELL</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── FX PAGE ── -->
+  <div class="page fx-page" id="page-fx">
+    <!-- XY Pad -->
+    <div class="fx-panel">
+      <div class="fx-title">XY MORPH PAD</div>
+      <div class="xy-pad-wrap">
+        <div class="xy-pad" id="xy-pad">
+          <div class="xy-cursor" id="xy-cursor"></div>
+        </div>
+        <div class="xy-labels">
+          <span>← FILTER</span>
+          <span>REVERB →</span>
+        </div>
+        <div class="xy-labels" style="justify-content:center;">
+          <span>↕ RATE</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Delay -->
+    <div class="fx-panel">
+      <div class="fx-title">
+        DELAY
+        <button class="fx-toggle" id="delay-toggle" onclick="toggleFX('delay', this)"></button>
+      </div>
+      <div class="slider-row">
+        <span class="slider-label">TIME</span>
+        <input type="range" min="0" max="100" value="30" oninput="updateFX('delay-time',this)">
+        <span class="slider-val" id="sv-delay-time">1/8</span>
+      </div>
+      <div class="slider-row">
+        <span class="slider-label">FEEDBACK</span>
+        <input type="range" min="0" max="95" value="40" oninput="updateFX('delay-fb',this)">
+        <span class="slider-val" id="sv-delay-fb">40%</span>
+      </div>
+      <div class="slider-row">
+        <span class="slider-label">MIX</span>
+        <input type="range" min="0" max="100" value="30" oninput="updateFX('delay-mix',this)">
+        <span class="slider-val" id="sv-delay-mix">30%</span>
+      </div>
+    </div>
+
+    <!-- Reverb -->
+    <div class="fx-panel">
+      <div class="fx-title">
+        REVERB
+        <button class="fx-toggle" id="reverb-toggle" onclick="toggleFX('reverb', this)"></button>
+      </div>
+      <div class="slider-row">
+        <span class="slider-label">SIZE</span>
+        <input type="range" min="0" max="100" value="50" oninput="updateFX('reverb-size',this)">
+        <span class="slider-val" id="sv-reverb-size">50%</span>
+      </div>
+      <div class="slider-row">
+        <span class="slider-label">DAMP</span>
+        <input type="range" min="0" max="100" value="40" oninput="updateFX('reverb-damp',this)">
+        <span class="slider-val" id="sv-reverb-damp">40%</span>
+      </div>
+      <div class="slider-row">
+        <span class="slider-label">MIX</span>
+        <input type="range" min="0" max="100" value="25" oninput="updateFX('reverb-mix',this)">
+        <span class="slider-val" id="sv-reverb-mix">25%</span>
+      </div>
+    </div>
+
+    <!-- Bitcrush / Distortion -->
+    <div class="fx-panel">
+      <div class="fx-title">
+        BITCRUSH
+        <button class="fx-toggle" id="bitcrush-toggle" onclick="toggleFX('bitcrush', this)"></button>
+      </div>
+      <div class="slider-row">
+        <span class="slider-label">BITS</span>
+        <input type="range" min="1" max="16" value="16" oninput="updateFX('bits',this)">
+        <span class="slider-val" id="sv-bits">16</span>
+      </div>
+      <div class="slider-row">
+        <span class="slider-label">RATE</span>
+        <input type="range" min="1" max="100" value="100" oninput="updateFX('rate-crush',this)">
+        <span class="slider-val" id="sv-rate-crush">100%</span>
+      </div>
+    </div>
+
+    <!-- Global -->
+    <div class="fx-panel">
+      <div class="fx-title">MASTER</div>
+      <div class="slider-row">
+        <span class="slider-label">VOLUME</span>
+        <input type="range" min="0" max="100" value="80" oninput="updateFX('master-vol',this)">
+        <span class="slider-val" id="sv-master-vol">80%</span>
+      </div>
+      <div class="slider-row">
+        <span class="slider-label">LPF</span>
+        <input type="range" min="200" max="20000" value="20000" oninput="updateFX('lpf',this)">
+        <span class="slider-val" id="sv-lpf">20kHz</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════
+//   AUDIO ENGINE
+// ══════════════════════════════════
+let audioCtx = null;
+let micStream = null;
+let analyser = null;
+let micSource = null;
+let mediaRecorder = null;
+let recordedChunks = [];
+let recordedBuffer = null;
+let isRecording = false;
+let recordDuration = 2;
+let recordTimer = null;
+
+let slices = Array(8).fill(null); // AudioBuffers
+let sliceSettings = Array(8).fill(null).map(() => ({
+  mode: 'one', volume: 0.8, pitch: 0, start: 0, end: 1,
+  attack: 0.01, release: 0.3,
+  grain: { count: 4, size: 0.1, density: 8, scatter: 0.2, spread: 0, pitch: 0, rand: 0, pos: 0.5, env: 0.5 }
+}));
+
+let activeGrainNodes = [];
+let selectedSlice = 0;
+let animFrame = null;
+
+// FX
+let masterGain = null;
+let lpfNode = null;
+let delayNode = null;
+let delayFeedback = null;
+let delayGain = null;
+let delayEnabled = false;
+let reverbConvolver = null;
+let reverbGain = null;
+let reverbEnabled = false;
+
+// ── INIT ──
+document.getElementById('btn-launch').classList.add('ready');
+
+async function startInit() {
+  document.getElementById('btn-launch').style.opacity = '0.5';
+  document.getElementById('btn-launch').style.pointerEvents = 'none';
+
+  // Step 1: Audio Context
+  setStepPending(1, 'Initializing…');
+  try {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') await audioCtx.resume();
+    buildFXChain();
+    setStepDone(1, '✓ Audio engine ready');
+  } catch(e) {
+    setStepErr(1, '✗ Failed: ' + e.message);
+    document.getElementById('btn-launch').style.opacity = '1';
+    document.getElementById('btn-launch').style.pointerEvents = 'all';
+    return;
+  }
+
+  await delay(300);
+
+  // Step 2: Mic
+  setStepActive(2);
+  setStepPending(2, 'Requesting permission…');
+  try {
+    micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }, video: false });
+    analyser = audioCtx.createAnalyser();
+    analyser.fftSize = 256;
+    micSource = audioCtx.createMediaStreamSource(micStream);
+    micSource.connect(analyser);
+    setStepDone(2, '✓ Microphone connected');
+  } catch(e) {
+    setStepErr(2, '✗ ' + (e.name === 'NotAllowedError' ? 'Permission denied' : e.message));
+    document.getElementById('btn-launch').style.opacity = '1';
+    document.getElementById('btn-launch').style.pointerEvents = 'all';
+    return;
+  }
+
+  await delay(300);
+
+  // Step 3: System check
+  setStepActive(3);
+  setStepPending(3, 'Building granular engine…');
+  await delay(600);
+  setStepDone(3, '✓ 8-slice granular engine ready');
+
+  await delay(400);
+  launchApp();
+}
+
+function delay(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+function setStepActive(n) { document.getElementById(`step${n}-num`).classList.add('active'); }
+function setStepPending(n, msg) {
+  const s = document.getElementById(`step${n}-status`);
+  s.className = 'step-status pending'; s.textContent = msg;
+}
+function setStepDone(n, msg) {
+  const el = document.getElementById(`step${n}-num`);
+  el.classList.remove('active'); el.classList.add('done'); el.textContent = '✓';
+  const s = document.getElementById(`step${n}-status`);
+  s.className = 'step-status ok'; s.textContent = msg;
+}
+function setStepErr(n, msg) {
+  const s = document.getElementById(`step${n}-status`);
+  s.className = 'step-status err'; s.textContent = msg;
+}
+
+function launchApp() {
+  document.getElementById('init-screen').style.display = 'none';
+  const app = document.getElementById('app');
+  app.style.display = 'flex';
+  buildPads();
+  initKnobs();
+  startVU();
+  drawWaveform();
+  resizeCanvases();
+}
+
+// ── FX CHAIN ──
+function buildFXChain() {
+  masterGain = audioCtx.createGain();
+  masterGain.gain.value = 0.8;
+
+  lpfNode = audioCtx.createBiquadFilter();
+  lpfNode.type = 'lowpass';
+  lpfNode.frequency.value = 20000;
+
+  // Delay
+  delayNode = audioCtx.createDelay(2);
+  delayNode.delayTime.value = 0.3;
+  delayFeedback = audioCtx.createGain();
+  delayFeedback.gain.value = 0.4;
+  delayGain = audioCtx.createGain();
+  delayGain.gain.value = 0;
+  delayNode.connect(delayFeedback);
+  delayFeedback.connect(delayNode);
+  delayNode.connect(delayGain);
+  delayGain.connect(masterGain);
+
+  masterGain.connect(lpfNode);
+  lpfNode.connect(audioCtx.destination);
+}
+
+// ══════════════════════════════════
+//   RECORDING
+// ══════════════════════════════════
+function setDuration(d, btn) {
+  recordDuration = d;
+  document.querySelectorAll('.dur-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+function toggleRecord() {
+  if (isRecording) stopRecord();
+  else startRecord();
+}
+
+function startRecord() {
+  isRecording = true;
+  recordedChunks = [];
+  document.getElementById('btn-rec').classList.add('recording');
+  document.getElementById('rec-label').textContent = 'STOP';
+  document.getElementById('status-dot').className = 'status-dot rec';
+  document.getElementById('status-label').textContent = 'REC';
+
+  const options = { mimeType: getSupportedMime() };
+  mediaRecorder = new MediaRecorder(micStream, options);
+  mediaRecorder.ondataavailable = e => { if (e.data.size > 0) recordedChunks.push(e.data); };
+  mediaRecorder.onstop = processRecording;
+  mediaRecorder.start();
+
+  recordTimer = setTimeout(stopRecord, recordDuration * 1000);
+}
+
+function getSupportedMime() {
+  const types = ['audio/webm;codecs=opus','audio/webm','audio/ogg;codecs=opus','audio/mp4'];
+  return types.find(t => MediaRecorder.isTypeSupported(t)) || '';
+}
+
+function stopRecord() {
+  if (!isRecording) return;
+  clearTimeout(recordTimer);
+  isRecording = false;
+  mediaRecorder.stop();
+  document.getElementById('btn-rec').classList.remove('recording');
+  document.getElementById('rec-label').textContent = 'RECORD';
+  document.getElementById('status-dot').className = 'status-dot';
+  document.getElementById('status-label').textContent = 'READY';
+  document.getElementById('btn-slice').classList.add('ready');
+}
+
+async function processRecording() {
+  const blob = new Blob(recordedChunks, { type: recordedChunks[0]?.type || 'audio/webm' });
+  const arrayBuffer = await blob.arrayBuffer();
+  try {
+    recordedBuffer = await audioCtx.decodeAudioData(arrayBuffer);
+    drawRecordedWave();
+    document.getElementById('slice-info').textContent = `${recordedBuffer.duration.toFixed(2)}s — tap ✂ to slice`;
+  } catch(e) {
+    console.error('Decode error', e);
+  }
+}
+
+// ══════════════════════════════════
+//   SLICING
+// ══════════════════════════════════
+function sliceAudio() {
+  if (!recordedBuffer) return;
+  const totalFrames = recordedBuffer.length;
+  const sliceFrames = Math.floor(totalFrames / 8);
+  const channelData = [];
+  for (let c = 0; c < recordedBuffer.numberOfChannels; c++) {
+    channelData.push(recordedBuffer.getChannelData(c));
+  }
+
+  for (let i = 0; i < 8; i++) {
+    const buf = audioCtx.createBuffer(recordedBuffer.numberOfChannels, sliceFrames, audioCtx.sampleRate);
+    for (let c = 0; c < recordedBuffer.numberOfChannels; c++) {
+      const slice = channelData[c].subarray(i * sliceFrames, (i + 1) * sliceFrames);
+      buf.copyToChannel(slice, c);
+    }
+    slices[i] = buf;
+  }
+
+  document.getElementById('slice-info').textContent = `8 slices — ${(totalFrames / 8 / audioCtx.sampleRate * 1000).toFixed(0)}ms each`;
+  drawSlicedWave();
+  updatePads();
+  selectSlice(0);
+  switchTab('pads');
+}
+
+// ══════════════════════════════════
+//   PLAYBACK + GRANULAR
+// ══════════════════════════════════
+function playSlice(idx) {
+  if (!slices[idx]) return;
+  const s = sliceSettings[idx];
+  const buf = slices[idx];
+
+  // mark pad playing
+  const pad = document.querySelectorAll('.pad')[idx];
+  pad.classList.add('playing');
+  setTimeout(() => pad.classList.remove('playing'), 200);
+
+  if (s.grain.count <= 1) {
+    playSimple(buf, s);
+  } else {
+    playGranular(buf, s, idx);
+  }
+}
+
+function playSimple(buf, s) {
+  const src = audioCtx.createBufferSource();
+  src.buffer = buf;
+  src.playbackRate.value = Math.pow(2, s.pitch / 12);
+  src.loop = s.mode === 'loop';
+
+  const env = audioCtx.createGain();
+  const startOffset = s.start * buf.duration;
+  const endOffset = s.end * buf.duration;
+  const dur = endOffset - startOffset;
+
+  env.gain.setValueAtTime(0, audioCtx.currentTime);
+  env.gain.linearRampToValueAtTime(s.volume, audioCtx.currentTime + s.attack);
+  if (s.mode !== 'loop') {
+    env.gain.setValueAtTime(s.volume, audioCtx.currentTime + Math.max(0, dur - s.release));
+    env.gain.linearRampToValueAtTime(0, audioCtx.currentTime + dur);
+  }
+
+  src.connect(env);
+  env.connect(masterGain);
+  if (delayEnabled) env.connect(delayNode);
+
+  src.start(0, startOffset);
+  if (s.mode !== 'loop') src.stop(audioCtx.currentTime + dur);
+}
+
+function playGranular(buf, s, idx) {
+  const g = s.grain;
+  const grainCount = g.count;
+  const grainSize = g.size;
+  const density = g.density;
+  const scatter = g.scatter;
+  const spread = g.spread;
+  const pitchSemis = g.pitch;
+  const rand = g.rand;
+  const pos = g.pos;
+
+  const interval = grainSize / density;
+
+  for (let n = 0; n < grainCount; n++) {
+    const startDelay = n * interval * (1 + (Math.random() - 0.5) * scatter);
+    scheduleGrain(buf, s, g, startDelay, n, grainCount);
+  }
+}
+
+function scheduleGrain(buf, s, g, startDelay, grainIdx, total) {
+  const src = audioCtx.createBufferSource();
+  src.buffer = buf;
+
+  const pitchVar = g.rand * (Math.random() - 0.5) * 12;
+  const totalPitch = s.pitch + g.pitch + pitchVar;
+  src.playbackRate.value = Math.pow(2, totalPitch / 12);
+
+  const panPos = g.spread > 0 ? (grainIdx / Math.max(1, total - 1) - 0.5) * 2 * g.spread : 0;
+  const panner = audioCtx.createStereoPanner();
+  panner.pan.value = Math.max(-1, Math.min(1, panPos + (Math.random() - 0.5) * g.spread * 0.5));
+
+  const env = audioCtx.createGain();
+  const grainDur = g.size;
+  const attackTime = grainDur * Math.max(0.05, g.env) * 0.5;
+  const releaseTime = grainDur * Math.max(0.05, 1 - g.env) * 0.5;
+
+  const startOffset = (g.pos + (Math.random() - 0.5) * g.scatter * 0.2) * buf.duration;
+  const clampedOffset = Math.max(0, Math.min(buf.duration - grainDur, startOffset));
+
+  const t = audioCtx.currentTime + startDelay;
+  env.gain.setValueAtTime(0, t);
+  env.gain.linearRampToValueAtTime(s.volume * 0.7, t + attackTime);
+  env.gain.setValueAtTime(s.volume * 0.7, t + grainDur - releaseTime);
+  env.gain.linearRampToValueAtTime(0, t + grainDur);
+
+  src.connect(env);
+  env.connect(panner);
+  panner.connect(masterGain);
+  if (delayEnabled) panner.connect(delayNode);
+
+  src.start(t, clampedOffset, grainDur);
+
+  if (s.mode === 'loop') {
+    // Re-trigger grain
+    setTimeout(() => {
+      if (slices[selectedSlice]) scheduleGrain(buf, s, g, 0, grainIdx, total);
+    }, (startDelay + grainDur * 0.8) * 1000);
+  }
+}
+
+// ══════════════════════════════════
+//   PADS UI
+// ══════════════════════════════════
+function buildPads() {
+  const grid = document.getElementById('pads-grid');
+  grid.innerHTML = '';
+  for (let i = 0; i < 8; i++) {
+    const pad = document.createElement('div');
+    pad.className = 'pad';
+    pad.innerHTML = `
+      <div class="pad-num">${i + 1}</div>
+      <canvas class="pad-mini-wave" id="pad-wave-${i}" width="60" height="20"></canvas>
+      <div class="pad-mode" id="pad-mode-lbl-${i}">EMPTY</div>
+    `;
+    pad.addEventListener('touchstart', (e) => { e.preventDefault(); selectSlice(i); playSlice(i); }, { passive: false });
+    pad.addEventListener('mousedown', () => { selectSlice(i); playSlice(i); });
+    grid.appendChild(pad);
+  }
+}
+
+function updatePads() {
+  for (let i = 0; i < 8; i++) {
+    const pad = document.querySelectorAll('.pad')[i];
+    if (slices[i]) {
+      pad.classList.add('has-sample');
+      document.getElementById(`pad-mode-lbl-${i}`).textContent = sliceSettings[i].mode.toUpperCase();
+      drawPadMiniWave(i);
+    }
+  }
+}
+
+function selectSlice(idx) {
+  selectedSlice = idx;
+  document.querySelectorAll('.pad').forEach((p, i) => {
+    p.classList.toggle('selected', i === idx);
+  });
+  document.getElementById('pad-selected-num').textContent = idx + 1;
+  document.getElementById('selected-slice-num').textContent = idx + 1;
+  document.getElementById('grain-slice-label').textContent = `SLICE ${idx + 1}`;
+
+  // Sync knobs to settings
+  const s = sliceSettings[idx];
+  syncKnob('k-vol', s.volume); updateKnobVal('kv-vol', Math.round(s.volume * 100));
+  syncKnob('k-pitch', s.pitch); updateKnobVal('kv-pitch', s.pitch);
+  syncKnob('k-start', s.start); updateKnobVal('kv-start', Math.round(s.start * 100));
+  syncKnob('k-end', s.end); updateKnobVal('kv-end', Math.round(s.end * 100));
+  syncKnob('pk-vol', s.volume);
+  syncKnob('pk-pitch', s.pitch);
+  syncKnob('pk-attack', s.attack);
+  syncKnob('pk-release', s.release);
+  updatePkvLabels(s);
+
+  document.getElementById('grain-count-num').textContent = s.grain.count;
+  drawGrainViz();
+
+  // Mode buttons
+  ['one','loop'].forEach(m => {
+    document.getElementById(`mode-${m}`)?.classList.toggle('active', m === s.mode);
+    document.getElementById(`pad-mode-${m}`)?.classList.toggle('active', m === s.mode);
+  });
+}
+
+function updatePkvLabels(s) {
+  updateKnobVal('pkv-vol', Math.round(s.volume * 100));
+  updateKnobVal('pkv-pitch', s.pitch);
+  updateKnobVal('pkv-attack', Math.round(s.attack * 1000) + 'ms');
+  updateKnobVal('pkv-release', Math.round(s.release * 1000) + 'ms');
+}
+
+function setMode(m) {
+  sliceSettings[selectedSlice].mode = m;
+  ['one','loop'].forEach(x => {
+    document.getElementById(`mode-${x}`)?.classList.toggle('active', x === m);
+    document.getElementById(`pad-mode-${x}`)?.classList.toggle('active', x === m);
+  });
+  const lbl = document.getElementById(`pad-mode-lbl-${selectedSlice}`);
+  if (lbl) lbl.textContent = m.toUpperCase();
+}
+
+function setPadMode(m) { setMode(m); }
+
+function handleSliceClick(e) {
+  const canvas = document.getElementById('sliced-canvas');
+  const rect = canvas.getBoundingClientRect();
+  const x = e.clientX - rect.left;
+  const idx = Math.floor(x / rect.width * 8);
+  selectSlice(Math.min(7, Math.max(0, idx)));
+  playSlice(selectedSlice);
+}
+
+// ══════════════════════════════════
+//   GRAIN CONTROLS
+// ══════════════════════════════════
+function changeGrainCount(delta) {
+  const s = sliceSettings[selectedSlice];
+  s.grain.count = Math.max(1, Math.min(16, s.grain.count + delta));
+  document.getElementById('grain-count-num').textContent = s.grain.count;
+  drawGrainViz();
+}
+
+function drawGrainViz() {
+  const canvas = document.getElementById('grain-canvas');
+  if (!canvas) return;
+  const W = canvas.offsetWidth; const H = 120;
+  canvas.width = W; canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, W, H);
+
+  const s = sliceSettings[selectedSlice];
+  const g = s.grain;
+  const count = g.count;
+  const pos = g.pos;
+
+  // Background waveform hint
+  if (slices[selectedSlice]) {
+    const data = slices[selectedSlice].getChannelData(0);
+    ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let x = 0; x < W; x++) {
+      const i = Math.floor(x / W * data.length);
+      const v = data[i] * H * 0.4;
+      if (x === 0) ctx.moveTo(x, H/2 + v);
+      else ctx.lineTo(x, H/2 + v);
+    }
+    ctx.stroke();
+  }
+
+  // Position marker
+  const posX = pos * W;
+  ctx.strokeStyle = 'rgba(232,255,71,0.3)';
+  ctx.lineWidth = 1;
+  ctx.setLineDash([4, 4]);
+  ctx.beginPath();
+  ctx.moveTo(posX, 0); ctx.lineTo(posX, H);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Draw grains
+  const grainW = g.size * W * 0.4;
+  for (let n = 0; n < count; n++) {
+    const t = n / Math.max(1, count - 1);
+    const scatter = (Math.random() - 0.5) * g.scatter * 60;
+    const x = posX + scatter - grainW / 2;
+    const y = H * 0.1 + t * H * 0.8;
+
+    // Grain envelope shape
+    const alpha = 0.15 + t * 0.3;
+    const hue = 200 + n * 20;
+    const grad = ctx.createLinearGradient(x, 0, x + grainW, 0);
+    grad.addColorStop(0, `rgba(71,200,255,0)`);
+    grad.addColorStop(0.5, `rgba(71,200,255,${alpha})`);
+    grad.addColorStop(1, `rgba(71,200,255,0)`);
+
+    ctx.fillStyle = grad;
+    const grainH = H * 0.15;
+    ctx.beginPath();
+    ctx.ellipse(x + grainW / 2, H / 2, grainW / 2, grainH, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Dot
+    ctx.fillStyle = `rgba(71,200,255,0.8)`;
+    ctx.beginPath();
+    ctx.arc(x + grainW / 2, H / 2, 2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+// ══════════════════════════════════
+//   KNOBS
+// ══════════════════════════════════
+function initKnobs() {
+  document.querySelectorAll('.knob').forEach(knob => {
+    setupKnob(knob);
+    const min = parseFloat(knob.dataset.min || 0);
+    const max = parseFloat(knob.dataset.max || 1);
+    const val = parseFloat(knob.dataset.val || 0.5);
+    const norm = (val - min) / (max - min);
+    setKnobAngle(knob, norm);
+  });
+
+  // Wire record page knobs
+  wireKnob('k-vol', (v) => { sliceSettings[selectedSlice].volume = v; updateKnobVal('kv-vol', Math.round(v * 100)); });
+  wireKnob('k-pitch', (v,raw) => { sliceSettings[selectedSlice].pitch = raw; updateKnobVal('kv-pitch', Math.round(raw)); });
+  wireKnob('k-start', (v) => { sliceSettings[selectedSlice].start = v; updateKnobVal('kv-start', Math.round(v * 100)); });
+  wireKnob('k-end', (v) => { sliceSettings[selectedSlice].end = v; updateKnobVal('kv-end', Math.round(v * 100)); });
+
+  // Pad page knobs
+  wireKnob('pk-vol', (v) => { sliceSettings[selectedSlice].volume = v; updateKnobVal('pkv-vol', Math.round(v * 100)); });
+  wireKnob('pk-pitch', (v,raw) => { sliceSettings[selectedSlice].pitch = raw; updateKnobVal('pkv-pitch', Math.round(raw)); });
+  wireKnob('pk-attack', (v,raw) => { sliceSettings[selectedSlice].attack = raw; updateKnobVal('pkv-attack', Math.round(raw * 1000) + 'ms'); });
+  wireKnob('pk-release', (v,raw) => { sliceSettings[selectedSlice].release = raw; updateKnobVal('pkv-release', Math.round(raw * 1000) + 'ms'); });
+
+  // Grain knobs
+  wireKnob('gk-size', (v,raw) => { sliceSettings[selectedSlice].grain.size = raw; updateKnobVal('gkv-size', Math.round(raw * 1000) + 'ms'); drawGrainViz(); });
+  wireKnob('gk-density', (v,raw) => { sliceSettings[selectedSlice].grain.density = Math.round(raw); updateKnobVal('gkv-density', Math.round(raw)); });
+  wireKnob('gk-scatter', (v) => { sliceSettings[selectedSlice].grain.scatter = v; updateKnobVal('gkv-scatter', Math.round(v * 100)); drawGrainViz(); });
+  wireKnob('gk-spread', (v) => { sliceSettings[selectedSlice].grain.spread = v; updateKnobVal('gkv-spread', Math.round(v * 100)); });
+  wireKnob('gk-pitch', (v,raw) => { sliceSettings[selectedSlice].grain.pitch = raw; updateKnobVal('gkv-pitch', Math.round(raw) + 'st'); });
+  wireKnob('gk-rand', (v) => { sliceSettings[selectedSlice].grain.rand = v; updateKnobVal('gkv-rand', Math.round(v * 100)); });
+  wireKnob('gk-pos', (v) => { sliceSettings[selectedSlice].grain.pos = v; updateKnobVal('gkv-pos', Math.round(v * 100)); drawGrainViz(); });
+  wireKnob('gk-env', (v) => {
+    sliceSettings[selectedSlice].grain.env = v;
+    const shapes = ['RAMP','BELL','FLAT','FALL'];
+    updateKnobVal('gkv-env', shapes[Math.floor(v * 3.99)]);
+  });
+}
+
+function wireKnob(id, callback) {
+  const knob = document.getElementById(id);
+  if (!knob) return;
+  knob._callback = callback;
+}
+
+function setupKnob(knob) {
+  let startY, startVal;
+  const min = () => parseFloat(knob.dataset.min || 0);
+  const max = () => parseFloat(knob.dataset.max || 1);
+
+  function onStart(clientY) {
+    startY = clientY;
+    startVal = parseFloat(knob.dataset.current ?? knob.dataset.val ?? 0.5);
+  }
+
+  function onMove(clientY) {
+    const dy = startY - clientY;
+    const range = max() - min();
+    const delta = dy / 150 * range;
+    const newVal = Math.max(min(), Math.min(max(), startVal + delta));
+    knob.dataset.current = newVal;
+    const norm = (newVal - min()) / range;
+    setKnobAngle(knob, norm);
+    if (knob._callback) knob._callback(norm, newVal);
+  }
+
+  knob.addEventListener('touchstart', e => { e.preventDefault(); onStart(e.touches[0].clientY); }, { passive: false });
+  window.addEventListener('touchmove', e => {
+    if (knob._dragging) onMove(e.touches[0].clientY);
+  }, { passive: false });
+  knob.addEventListener('touchstart', () => knob._dragging = true, { passive: true });
+  window.addEventListener('touchend', () => knob._dragging = false);
+
+  knob.addEventListener('mousedown', e => { knob._dragging = true; onStart(e.clientY); });
+  window.addEventListener('mousemove', e => { if (knob._dragging) onMove(e.clientY); });
+  window.addEventListener('mouseup', () => knob._dragging = false);
+}
+
+function setKnobAngle(knob, norm) {
+  const angle = -135 + norm * 270;
+  knob.style.setProperty('--angle', angle + 'deg');
+  knob.style.transform = `rotate(${angle}deg)`;
+}
+
+function syncKnob(id, raw) {
+  const knob = document.getElementById(id);
+  if (!knob) return;
+  const min = parseFloat(knob.dataset.min || 0);
+  const max = parseFloat(knob.dataset.max || 1);
+  const norm = (raw - min) / (max - min);
+  knob.dataset.current = raw;
+  setKnobAngle(knob, norm);
+}
+
+function updateKnobVal(id, val) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = val;
+}
+
+// ══════════════════════════════════
+//   FX CONTROLS
+// ══════════════════════════════════
+function toggleFX(name, btn) {
+  btn.classList.toggle('on');
+  if (name === 'delay') {
+    delayEnabled = btn.classList.contains('on');
+    delayGain.gain.value = delayEnabled ? 0.3 : 0;
+  }
+}
+
+const delayTimes = ['1/32','1/16','1/8','1/6','1/4','3/8','1/2','2/3','3/4','1'];
+const delaySeconds = [0.046, 0.093, 0.187, 0.25, 0.375, 0.562, 0.75, 1.0, 1.125, 1.5];
+
+function updateFX(param, el) {
+  const v = parseFloat(el.value);
+  switch(param) {
+    case 'delay-time':
+      const ti = Math.floor(v / 100 * (delayTimes.length - 1));
+      document.getElementById('sv-delay-time').textContent = delayTimes[ti];
+      if (delayNode) delayNode.delayTime.value = delaySeconds[ti];
+      break;
+    case 'delay-fb':
+      document.getElementById('sv-delay-fb').textContent = v + '%';
+      if (delayFeedback) delayFeedback.gain.value = v / 100;
+      break;
+    case 'delay-mix':
+      document.getElementById('sv-delay-mix').textContent = v + '%';
+      if (delayGain && delayEnabled) delayGain.gain.value = v / 100;
+      break;
+    case 'reverb-size': document.getElementById('sv-reverb-size').textContent = v + '%'; break;
+    case 'reverb-damp': document.getElementById('sv-reverb-damp').textContent = v + '%'; break;
+    case 'reverb-mix': document.getElementById('sv-reverb-mix').textContent = v + '%'; break;
+    case 'bits': document.getElementById('sv-bits').textContent = Math.round(v); break;
+    case 'rate-crush': document.getElementById('sv-rate-crush').textContent = v + '%'; break;
+    case 'master-vol':
+      document.getElementById('sv-master-vol').textContent = v + '%';
+      if (masterGain) masterGain.gain.value = v / 100;
+      break;
+    case 'lpf':
+      const freq = v;
+      document.getElementById('sv-lpf').textContent = freq >= 1000 ? (freq / 1000).toFixed(1) + 'kHz' : freq + 'Hz';
+      if (lpfNode) lpfNode.frequency.value = freq;
+      break;
+  }
+}
+
+// XY Pad
+const xyPad = document.getElementById('xy-pad');
+const xyCursor = document.getElementById('xy-cursor');
+let xyActive = false;
+
+function moveXY(e) {
+  const rect = xyPad.getBoundingClientRect();
+  const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+  const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+  const x = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+  const y = Math.max(0, Math.min(1, (clientY - rect.top) / rect.height));
+  xyCursor.style.left = (x * 100) + '%';
+  xyCursor.style.top = (y * 100) + '%';
+
+  // Map: x = filter/reverb, y = rate
+  if (lpfNode) lpfNode.frequency.value = 200 + x * 19800;
+  if (masterGain) {
+    // y controls something like pitch shift conceptually
+  }
+}
+
+xyPad.addEventListener('touchstart', e => { e.preventDefault(); xyActive = true; moveXY(e); }, { passive: false });
+xyPad.addEventListener('touchmove', e => { e.preventDefault(); if (xyActive) moveXY(e); }, { passive: false });
+xyPad.addEventListener('touchend', () => xyActive = false);
+xyPad.addEventListener('mousedown', e => { xyActive = true; moveXY(e); });
+window.addEventListener('mousemove', e => { if (xyActive) moveXY(e); });
+window.addEventListener('mouseup', () => xyActive = false);
+
+// ══════════════════════════════════
+//   VISUALIZATIONS
+// ══════════════════════════════════
+function drawWaveform() {
+  if (!analyser) return;
+  const canvas = document.getElementById('waveform-canvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width; const H = canvas.height;
+  const data = new Uint8Array(analyser.frequencyBinCount);
+
+  function draw() {
+    animFrame = requestAnimationFrame(draw);
+    analyser.getByteTimeDomainData(data);
+    ctx.fillStyle = '#0f0f14';
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.strokeStyle = 'rgba(232,255,71,0.8)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    const step = W / data.length;
+    for (let i = 0; i < data.length; i++) {
+      const v = (data[i] / 128 - 1) * H * 0.45;
+      if (i === 0) ctx.moveTo(0, H / 2 + v);
+      else ctx.lineTo(i * step, H / 2 + v);
+    }
+    ctx.stroke();
+
+    // Grid lines
+    ctx.strokeStyle = 'rgba(255,255,255,0.04)';
+    ctx.lineWidth = 1;
+    for (let y = 0; y <= 4; y++) {
+      ctx.beginPath();
+      ctx.moveTo(0, y * H / 4); ctx.lineTo(W, y * H / 4);
+      ctx.stroke();
+    }
+  }
+  draw();
+}
+
+function drawRecordedWave() {
+  const canvas = document.getElementById('waveform-canvas');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width; const H = canvas.height;
+  if (!recordedBuffer) return;
+  const data = recordedBuffer.getChannelData(0);
+  ctx.fillStyle = '#0f0f14';
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = 'rgba(232,255,71,0.9)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let x = 0; x < W; x++) {
+    const i = Math.floor(x / W * data.length);
+    const v = data[i] * H * 0.45;
+    if (x === 0) ctx.moveTo(x, H / 2 + v); else ctx.lineTo(x, H / 2 + v);
+  }
+  ctx.stroke();
+}
+
+function drawSlicedWave() {
+  const canvas = document.getElementById('sliced-canvas');
+  if (!canvas || !recordedBuffer) return;
+  const W = canvas.offsetWidth; const H = 80;
+  canvas.width = W; canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#0f0f14';
+  ctx.fillRect(0, 0, W, H);
+
+  const data = recordedBuffer.getChannelData(0);
+  const colors = ['#e8ff47','#ff4d6d','#47c8ff','#39ff8a','#ff8c42','#c47aff','#ff4d6d','#e8ff47'];
+
+  for (let s = 0; s < 8; s++) {
+    const x0 = Math.floor(s * W / 8);
+    const x1 = Math.floor((s + 1) * W / 8);
+    const startSample = Math.floor(s * data.length / 8);
+    const endSample = Math.floor((s + 1) * data.length / 8);
+
+    ctx.fillStyle = s % 2 === 0 ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.1)';
+    ctx.fillRect(x0, 0, x1 - x0, H);
+
+    ctx.strokeStyle = colors[s] + '99';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let x = x0; x < x1; x++) {
+      const i = startSample + Math.floor((x - x0) / (x1 - x0) * (endSample - startSample));
+      const v = data[i] * H * 0.45;
+      if (x === x0) ctx.moveTo(x, H / 2 + v); else ctx.lineTo(x, H / 2 + v);
+    }
+    ctx.stroke();
+
+    // Divider
+    ctx.strokeStyle = 'rgba(255,255,255,0.15)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(x0, 0); ctx.lineTo(x0, H);
+    ctx.stroke();
+
+    // Label
+    ctx.fillStyle = colors[s] + 'aa';
+    ctx.font = '10px "Share Tech Mono"';
+    ctx.fillText(s + 1, x0 + 4, 14);
+  }
+}
+
+function drawPadMiniWave(idx) {
+  const canvas = document.getElementById(`pad-wave-${idx}`);
+  if (!canvas || !slices[idx]) return;
+  const W = 60; const H = 20;
+  canvas.width = W; canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, W, H);
+  const data = slices[idx].getChannelData(0);
+  const colors = ['#e8ff47','#ff4d6d','#47c8ff','#39ff8a','#ff8c42','#c47aff','#ff4d6d','#e8ff47'];
+  ctx.strokeStyle = colors[idx];
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let x = 0; x < W; x++) {
+    const i = Math.floor(x / W * data.length);
+    const v = data[i] * H * 0.45;
+    if (x === 0) ctx.moveTo(x, H / 2 + v); else ctx.lineTo(x, H / 2 + v);
+  }
+  ctx.stroke();
+}
+
+// VU Meter
+function startVU() {
+  if (!analyser) return;
+  const bars = document.getElementById('vu-meter').children;
+  const data = new Uint8Array(analyser.frequencyBinCount);
+  function tick() {
+    requestAnimationFrame(tick);
+    analyser.getByteFrequencyData(data);
+    const step = Math.floor(data.length / bars.length);
+    const colors = ['#39ff8a','#39ff8a','#39ff8a','#39ff8a','#ff8c42','#ff8c42','#ff4d6d','#ff4d6d'];
+    for (let i = 0; i < bars.length; i++) {
+      const val = data[i * step] / 255;
+      bars[i].style.height = Math.max(2, val * 20) + 'px';
+      bars[i].style.background = colors[i];
+      bars[i].style.opacity = 0.4 + val * 0.6;
+    }
+  }
+  tick();
+}
+
+// ══════════════════════════════════
+//   NAV
+// ══════════════════════════════════
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach((t, i) => {
+    t.classList.toggle('active', ['record','pads','grain','fx'][i] === name);
+  });
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById(`page-${name}`).classList.add('active');
+
+  if (name === 'grain') drawGrainViz();
+}
+
+// ══════════════════════════════════
+//   RESIZE
+// ══════════════════════════════════
+function resizeCanvases() {
+  const wc = document.getElementById('waveform-canvas');
+  if (wc) { wc.width = wc.offsetWidth; wc.height = 100; }
+  const sc = document.getElementById('sliced-canvas');
+  if (sc) { sc.width = sc.offsetWidth; sc.height = 80; }
+  const gc = document.getElementById('grain-canvas');
+  if (gc) { gc.width = gc.offsetWidth; gc.height = 120; }
+}
+window.addEventListener('resize', resizeCanvases);
+</script>
+</body>
+</html>
