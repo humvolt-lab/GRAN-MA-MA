@@ -713,6 +713,89 @@
   ::-webkit-scrollbar { width: 3px; }
   ::-webkit-scrollbar-track { background: transparent; }
   ::-webkit-scrollbar-thumb { background: var(--dim); border-radius: 2px; }
+
+  /* ── SEQUENCER BAR ── */
+  .seq-bar {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 12px 14px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-shrink: 0;
+  }
+
+  .btn-seq {
+    width: 56px; height: 56px;
+    border-radius: 12px;
+    border: 1px solid var(--dim);
+    background: rgba(57,255,138,0.08);
+    color: var(--green);
+    font-size: 22px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+    transition: all 0.15s;
+  }
+
+  .btn-seq.running {
+    background: rgba(57,255,138,0.2);
+    border-color: var(--green);
+    box-shadow: 0 0 16px rgba(57,255,138,0.3);
+  }
+
+  .btn-seq:active { transform: scale(0.93); }
+
+  .seq-steps {
+    display: flex; gap: 5px; flex: 1;
+  }
+
+  .seq-step {
+    flex: 1; height: 10px;
+    border-radius: 3px;
+    background: var(--dim);
+    transition: background 0.08s, box-shadow 0.08s;
+  }
+
+  .seq-step.active {
+    background: var(--green);
+    box-shadow: 0 0 8px rgba(57,255,138,0.6);
+  }
+
+  .seq-bpm-wrap {
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+    flex-shrink: 0;
+  }
+
+  .seq-bpm-val {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 22px;
+    color: var(--accent);
+    line-height: 1;
+  }
+
+  .seq-bpm-label {
+    font-size: 8px; letter-spacing: 2px; color: var(--text-dim);
+  }
+
+  .seq-bpm-btns {
+    display: flex; gap: 4px; margin-top: 2px;
+  }
+
+  .seq-bpm-btn {
+    width: 22px; height: 18px;
+    border-radius: 4px;
+    border: 1px solid var(--dim);
+    background: transparent;
+    color: var(--text-dim);
+    font-size: 13px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.15s;
+  }
+
+  .seq-bpm-btn:active { background: rgba(255,255,255,0.06); transform: scale(0.9); }
 </style>
 </head>
 <body>
@@ -867,6 +950,30 @@
   <!-- ── PADS PAGE ── -->
   <div class="page pads-page" id="page-pads">
     <div class="pads-grid" id="pads-grid"></div>
+
+
+    <!-- Sequencer bar -->
+    <div class="seq-bar">
+      <button class="btn-seq" id="btn-seq" onclick="toggleSequencer()">▶</button>
+      <div class="seq-steps" id="seq-steps">
+        <div class="seq-step" id="seq-step-0"></div>
+        <div class="seq-step" id="seq-step-1"></div>
+        <div class="seq-step" id="seq-step-2"></div>
+        <div class="seq-step" id="seq-step-3"></div>
+        <div class="seq-step" id="seq-step-4"></div>
+        <div class="seq-step" id="seq-step-5"></div>
+        <div class="seq-step" id="seq-step-6"></div>
+        <div class="seq-step" id="seq-step-7"></div>
+      </div>
+      <div class="seq-bpm-wrap">
+        <div class="seq-bpm-val" id="seq-bpm-val">120</div>
+        <div class="seq-bpm-label">BPM</div>
+        <div class="seq-bpm-btns">
+          <button class="seq-bpm-btn" onclick="changeBpm(-5)">−</button>
+          <button class="seq-bpm-btn" onclick="changeBpm(5)">+</button>
+        </div>
+      </div>
+    </div>
 
     <div class="pad-controls">
       <div class="pad-ctrl-header">
@@ -1932,6 +2039,74 @@ function resizeCanvases() {
   if (gc) { gc.width = gc.offsetWidth; gc.height = 120; }
 }
 window.addEventListener('resize', resizeCanvases);
+
+// ══════════════════════════════════
+//   SEQUENCER
+// ══════════════════════════════════
+let seqRunning = false;
+let seqStep = 0;
+let seqBpm = 120;
+let seqTimeout = null;
+
+function toggleSequencer() {
+  if (seqRunning) stopSequencer();
+  else startSequencer();
+}
+
+function startSequencer() {
+  seqRunning = true;
+  seqStep = 0;
+  document.getElementById('btn-seq').textContent = '■';
+  document.getElementById('btn-seq').classList.add('running');
+  tickSequencer();
+}
+
+function stopSequencer() {
+  seqRunning = false;
+  clearTimeout(seqTimeout);
+  document.getElementById('btn-seq').textContent = '▶';
+  document.getElementById('btn-seq').classList.remove('running');
+  // Clear all step lights
+  for (let i = 0; i < 8; i++) {
+    document.getElementById(`seq-step-${i}`)?.classList.remove('active');
+  }
+  // Clear pad highlights
+  document.querySelectorAll('.pad').forEach(p => p.classList.remove('playing'));
+}
+
+function tickSequencer() {
+  if (!seqRunning) return;
+
+  // Light up current step
+  for (let i = 0; i < 8; i++) {
+    document.getElementById(`seq-step-${i}`)?.classList.toggle('active', i === seqStep);
+  }
+
+  // Flash the pad
+  const pads = document.querySelectorAll('.pad');
+  pads.forEach(p => p.classList.remove('playing'));
+  pads[seqStep]?.classList.add('playing');
+
+  // Play it
+  playSlice(seqStep);
+
+  // Advance
+  const stepMs = (60 / seqBpm) * 1000;
+  seqStep = (seqStep + 1) % 8;
+  seqTimeout = setTimeout(tickSequencer, stepMs);
+}
+
+function changeBpm(delta) {
+  seqBpm = Math.max(40, Math.min(300, seqBpm + delta));
+  document.getElementById('seq-bpm-val').textContent = seqBpm;
+  // If running, restart the tick cycle with new timing
+  if (seqRunning) {
+    clearTimeout(seqTimeout);
+    const stepMs = (60 / seqBpm) * 1000;
+    seqTimeout = setTimeout(tickSequencer, stepMs);
+  }
+}
+
 </script>
 </body>
 </html>
