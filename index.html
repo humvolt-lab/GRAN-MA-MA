@@ -1184,9 +1184,12 @@ function launchApp() {
   app.style.display = 'flex';
   buildPads();
   initKnobs();
-  startVU();
-  drawWaveform();
-  resizeCanvases();
+  // Wait one frame so the DOM has laid out and canvas elements have real dimensions
+  requestAnimationFrame(() => {
+    resizeCanvases();
+    startVU();
+    drawWaveform();
+  });
 }
 
 // ── FX CHAIN ──
@@ -1208,7 +1211,7 @@ function buildFXChain() {
   delayNode.connect(delayFeedback);
   delayFeedback.connect(delayNode);
   delayNode.connect(delayGain);
-  delayGain.connect(masterGain);
+  delayGain.connect(lpfNode);
 
   masterGain.connect(lpfNode);
   lpfNode.connect(audioCtx.destination);
@@ -1329,23 +1332,27 @@ function playSimple(buf, s) {
   src.loop = s.mode === 'loop';
 
   const env = audioCtx.createGain();
-  const startOffset = s.start * buf.duration;
-  const endOffset = s.end * buf.duration;
+  const startOffset = Math.max(0, s.start * buf.duration);
+  const endOffset = Math.max(startOffset + 0.05, s.end * buf.duration);
   const dur = endOffset - startOffset;
+  const now = audioCtx.currentTime;
+  const atk = Math.min(s.attack, dur * 0.3);
+  const rel = Math.min(s.release, dur * 0.5);
 
-  env.gain.setValueAtTime(0, audioCtx.currentTime);
-  env.gain.linearRampToValueAtTime(s.volume, audioCtx.currentTime + s.attack);
+  env.gain.setValueAtTime(0, now);
+  env.gain.linearRampToValueAtTime(s.volume, now + atk);
   if (s.mode !== 'loop') {
-    env.gain.setValueAtTime(s.volume, audioCtx.currentTime + Math.max(0, dur - s.release));
-    env.gain.linearRampToValueAtTime(0, audioCtx.currentTime + dur);
+    const holdEnd = now + Math.max(atk + 0.001, dur - rel);
+    env.gain.setValueAtTime(s.volume, holdEnd);
+    env.gain.linearRampToValueAtTime(0.0001, now + dur);
   }
 
   src.connect(env);
   env.connect(masterGain);
   if (delayEnabled) env.connect(delayNode);
 
-  src.start(0, startOffset);
-  if (s.mode !== 'loop') src.stop(audioCtx.currentTime + dur);
+  src.start(now, startOffset);
+  if (s.mode !== 'loop') src.stop(now + dur + 0.1);
 }
 
 function playGranular(buf, s, idx) {
@@ -1758,15 +1765,29 @@ function drawWaveform() {
   if (!analyser) return;
   const canvas = document.getElementById('waveform-canvas');
   if (!canvas) return;
-  const ctx = canvas.getContext('2d');
-  const W = canvas.width; const H = canvas.height;
   const data = new Uint8Array(analyser.frequencyBinCount);
 
   function draw() {
     animFrame = requestAnimationFrame(draw);
+    // Always read live dimensions so resize is handled automatically
+    const W = canvas.offsetWidth || canvas.parentElement.offsetWidth || 300;
+    const H = 100;
+    if (canvas.width !== W) canvas.width = W;
+    if (canvas.height !== H) canvas.height = H;
+    const ctx = canvas.getContext('2d');
+
     analyser.getByteTimeDomainData(data);
     ctx.fillStyle = '#0f0f14';
     ctx.fillRect(0, 0, W, H);
+
+    // Grid lines
+    ctx.strokeStyle = 'rgba(255,255,255,0.04)';
+    ctx.lineWidth = 1;
+    for (let y = 0; y <= 4; y++) {
+      ctx.beginPath();
+      ctx.moveTo(0, y * H / 4); ctx.lineTo(W, y * H / 4);
+      ctx.stroke();
+    }
 
     ctx.strokeStyle = 'rgba(232,255,71,0.8)';
     ctx.lineWidth = 1.5;
@@ -1778,15 +1799,6 @@ function drawWaveform() {
       else ctx.lineTo(i * step, H / 2 + v);
     }
     ctx.stroke();
-
-    // Grid lines
-    ctx.strokeStyle = 'rgba(255,255,255,0.04)';
-    ctx.lineWidth = 1;
-    for (let y = 0; y <= 4; y++) {
-      ctx.beginPath();
-      ctx.moveTo(0, y * H / 4); ctx.lineTo(W, y * H / 4);
-      ctx.stroke();
-    }
   }
   draw();
 }
