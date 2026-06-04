@@ -1186,6 +1186,7 @@ let audioCtx = null;
 let micStream = null;
 let analyser = null;
 let micSource = null;
+let micBoost = null;
 let mediaRecorder = null;
 let recordedChunks = [];
 let recordedBuffer = null;
@@ -1245,8 +1246,13 @@ async function startInit() {
     micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }, video: false });
     analyser = audioCtx.createAnalyser();
     analyser.fftSize = 256;
+    analyser.smoothingTimeConstant = 0.6;
     micSource = audioCtx.createMediaStreamSource(micStream);
-    micSource.connect(analyser);
+    // Boost mic input by 8x for waveform display and recording
+    micBoost = audioCtx.createGain();
+    micBoost.gain.value = 8.0;
+    micSource.connect(micBoost);
+    micBoost.connect(analyser);
     setStepDone(2, '✓ Microphone connected');
   } catch(e) {
     setStepErr(2, '✗ ' + (e.name === 'NotAllowedError' ? 'Permission denied' : e.message));
@@ -1901,7 +1907,7 @@ function drawWaveform() {
     ctx.beginPath();
     const step = W / data.length;
     for (let i = 0; i < data.length; i++) {
-      const v = (data[i] / 128 - 1) * H * 0.45;
+      const v = (data[i] / 128 - 1) * H * 1.8;
       if (i === 0) ctx.moveTo(0, H / 2 + v);
       else ctx.lineTo(i * step, H / 2 + v);
     }
